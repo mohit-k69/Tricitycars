@@ -31,3 +31,12 @@ import RizzWelcome from "@/components/RizzWelcome/RizzWelcome";
 Render it where the current welcome block (sparkle icon, "Hi, I'm Rizz", description and chips) sits now, above the "Ask Rizz AI anything" input. Leave the input and bottom navigation as they are.
 
 You can change the options with the `options` prop and the agent name with the `agentName` prop.
+
+## In the app
+
+This screen is now built into the app itself, in `mohit-k69/Tricity` on branch `claude/wonderful-albattani-dsqoyp`: see `src/components/chat/ChatEmptyState.tsx`. That version uses the app's Tailwind styles and lucide icons:
+
+- **Start car discovery journey**, **Value my trade-in** and **Financing & offers** each send a starter question to the existing Rizz chat.
+- **Manage appointments** shows a "coming soon" note. No backend changes were made.
+
+Screenshot from the running app: `docs/rizz-welcome-in-app.png`.
