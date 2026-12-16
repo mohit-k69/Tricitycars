@@ -1,4 +1,4 @@
-import React from "react";
+import * as React from "react";
 import styles from "./RizzWelcome.module.css";
 
 /**
@@ -14,12 +14,17 @@ export type RizzOptionId =
   | "trade-in"
   | "financing";
 
-export interface RizzOption {
-  id: RizzOptionId;
+/** One option card. `Id` defaults to the built-in ids but can be any string. */
+export interface RizzOption<Id extends string = RizzOptionId> {
+  id: Id;
   title: string;
-  hint: string;
-  icon: React.ReactNode;
+  hint?: string;
+  icon?: React.ReactNode;
+  /** Shows the option but ignores clicks, e.g. for a feature that is not live yet. */
+  disabled?: boolean;
 }
+
+export const DEFAULT_AGENT_NAME = "Rizz";
 
 const iconProps = {
   width: 20,
@@ -28,10 +33,11 @@ const iconProps = {
   fill: "none",
   stroke: "currentColor",
   strokeWidth: 1.8,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
   "aria-hidden": true,
-};
+  focusable: "false",
+} as const;
 
 const CarIcon = () => (
   <svg {...iconProps}>
@@ -75,72 +81,132 @@ const ChevronIcon = () => (
   </svg>
 );
 
-export const DEFAULT_RIZZ_OPTIONS: RizzOption[] = [
-  {
-    id: "car-discovery",
-    title: "Start car discovery journey",
-    hint: "Find the right car for you",
-    icon: <CarIcon />,
-  },
-  {
-    id: "manage-appointments",
-    title: "Manage appointments",
-    hint: "Book, cancel or reschedule",
-    icon: <CalendarIcon />,
-  },
-  {
-    id: "trade-in",
-    title: "Value my trade-in",
-    hint: "Get an estimate for your car",
-    icon: <SwapIcon />,
-  },
-  {
-    id: "financing",
-    title: "Financing & offers",
-    hint: "EMIs, loans and deals",
-    icon: <WalletIcon />,
-  },
-];
+/**
+ * The built-in options. Frozen so that no caller can change the shared list
+ * for every other screen that uses it; copy it to customise.
+ */
+export const DEFAULT_RIZZ_OPTIONS: ReadonlyArray<Readonly<RizzOption>> =
+  Object.freeze([
+    Object.freeze({
+      id: "car-discovery",
+      title: "Start car discovery journey",
+      hint: "Find the right car for you",
+      icon: <CarIcon />,
+    }),
+    Object.freeze({
+      id: "manage-appointments",
+      title: "Manage appointments",
+      hint: "Book, cancel or reschedule",
+      icon: <CalendarIcon />,
+    }),
+    Object.freeze({
+      id: "trade-in",
+      title: "Value my trade-in",
+      hint: "Get an estimate for your car",
+      icon: <SwapIcon />,
+    }),
+    Object.freeze({
+      id: "financing",
+      title: "Financing & offers",
+      hint: "EMIs, loans and deals",
+      icon: <WalletIcon />,
+    }),
+  ]);
 
-export interface RizzWelcomeProps {
+type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface RizzWelcomeProps<Id extends string = RizzOptionId> {
+  /** Name shown in "Hi, I'm …". Blank values fall back to "Rizz". */
   agentName?: string;
-  options?: RizzOption[];
-  onSelect?: (id: RizzOptionId) => void;
+  /** Line under the greeting. */
+  subtitle?: string;
+  /** The option cards. Defaults to `DEFAULT_RIZZ_OPTIONS`. */
+  options?: ReadonlyArray<RizzOption<Id>>;
+  /** Called with the id of the option the user picked. */
+  onSelect?: (id: Id) => void;
+  /** Disables every option, e.g. while the first message is being sent. */
+  disabled?: boolean;
+  /**
+   * Heading level for the greeting. Defaults to 1; pass 2 or lower when the
+   * page already has its own <h1>.
+   */
+  headingLevel?: HeadingLevel;
+  className?: string;
 }
 
-export default function RizzWelcome({
-  agentName = "Rizz",
-  options = DEFAULT_RIZZ_OPTIONS,
+export default function RizzWelcome<Id extends string = RizzOptionId>({
+  agentName,
+  subtitle = "How can I help you today?",
+  options,
   onSelect,
-}: RizzWelcomeProps) {
+  disabled = false,
+  headingLevel = 1,
+  className,
+}: RizzWelcomeProps<Id>) {
+  const name = agentName?.trim() || DEFAULT_AGENT_NAME;
+  // TypeScript infers `Id` from `options`, so with no options it stays the
+  // built-in `RizzOptionId` and the defaults match it.
+  const list = (options ?? DEFAULT_RIZZ_OPTIONS) as ReadonlyArray<
+    RizzOption<Id>
+  >;
+  const Heading = `h${clampHeading(headingLevel)}` as const;
+
+  // Guard against duplicate ids in custom options: React needs unique keys,
+  // and a duplicate would otherwise reuse the wrong button's DOM and state.
+  const seen = new Set<string>();
+
   return (
-    <section className={styles.root} aria-label={`${agentName} welcome`}>
-      <div className={styles.badge}>
+    <section
+      className={className ? `${styles.root} ${className}` : styles.root}
+      aria-label={`${name} welcome`}
+    >
+      <div className={styles.badge} aria-hidden="true">
         <SparkleIcon />
       </div>
-      <h1 className={styles.title}>Hi, I&rsquo;m {agentName}</h1>
-      <p className={styles.subtitle}>How can I help you today?</p>
+      <Heading className={styles.title}>
+        Hi, I&rsquo;m {name}
+      </Heading>
+      {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
 
-      <ul className={styles.options}>
-        {options.map((opt) => (
-          <li key={opt.id}>
-            <button
-              type="button"
-              className={styles.option}
-              onClick={() => onSelect?.(opt.id)}
-            >
-              <span className={styles.optionIcon}>{opt.icon}</span>
-              <span className={styles.optionText}>
-                <span className={styles.optionTitle}>{opt.title}</span>
-                <span className={styles.optionHint}>{opt.hint}</span>
-              </span>
-              <span className={styles.chevron}>
-                <ChevronIcon />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {list.length > 0 ? (
+        <ul className={styles.options}>
+          {list.map((opt, index) => {
+            const key = seen.has(opt.id) ? `${opt.id}-${index}` : opt.id;
+            seen.add(opt.id);
+            const isDisabled = disabled || Boolean(opt.disabled);
+            return (
+              <li key={key}>
+                <button
+                  type="button"
+                  className={styles.option}
+                  disabled={isDisabled}
+                  onClick={() => onSelect?.(opt.id)}
+                >
+                  {opt.icon ? (
+                    <span className={styles.optionIcon} aria-hidden="true">
+                      {opt.icon}
+                    </span>
+                  ) : null}
+                  <span className={styles.optionText}>
+                    <span className={styles.optionTitle}>{opt.title}</span>
+                    {opt.hint ? (
+                      <span className={styles.optionHint}>{opt.hint}</span>
+                    ) : null}
+                  </span>
+                  <span className={styles.chevron} aria-hidden="true">
+                    <ChevronIcon />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </section>
   );
+}
+
+function clampHeading(level: number): HeadingLevel {
+  if (!Number.isFinite(level)) return 1;
+  return Math.min(6, Math.max(1, Math.round(level))) as HeadingLevel;
 }

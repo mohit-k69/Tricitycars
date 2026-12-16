@@ -30,7 +30,36 @@ import RizzWelcome from "@/components/RizzWelcome/RizzWelcome";
 
 Render it where the current welcome block (sparkle icon, "Hi, I'm Rizz", description and chips) sits now, above the "Ask Rizz AI anything" input. Leave the input and bottom navigation as they are.
 
-You can change the options with the `options` prop and the agent name with the `agentName` prop.
+## Props
+
+| Prop | Default | Notes |
+| --- | --- | --- |
+| `agentName` | `"Rizz"` | Blank or whitespace-only names fall back to `"Rizz"`. |
+| `subtitle` | `"How can I help you today?"` | Pass `""` to hide it. |
+| `options` | `DEFAULT_RIZZ_OPTIONS` | Any string ids are allowed; `onSelect` is typed to match. `hint` and `icon` are optional. An option with `disabled: true` is shown but cannot be picked. |
+| `onSelect` | none | Called with the picked option's id. |
+| `disabled` | `false` | Disables every option, for example while the first message is sending, so a double tap cannot send twice. |
+| `headingLevel` | `1` | Use `2` or lower if the page already has an `<h1>`. |
+| `className` | none | Added to the root element. |
+
+`DEFAULT_RIZZ_OPTIONS` is frozen. To change it, copy it first:
+
+```tsx
+const options = [
+  ...DEFAULT_RIZZ_OPTIONS.filter((o) => o.id !== "manage-appointments"),
+  { id: "test-drive", title: "Book a test drive", hint: "Pick a time" },
+];
+<RizzWelcome options={options} onSelect={(id) => console.log(id)} />;
+```
+
+## Development
+
+```bash
+npm install
+npm run check   # type-check and tests
+```
+
+CI runs the same checks on every push to `main` and on pull requests.
 
 ## In the app
 
